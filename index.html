@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User Panel - TrustWork Telegram Pro</title>
+    
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+    
+    <link href="https://fonts.googleapis.com/css2?family=Hind+Siliguri:wght@400;600;700&display=swap" rel="stylesheet">
+    
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+    <style>
+        /* পুরো অ্যাপে বাংলা ফন্ট ফিক্স করার জন্য */
+        body, input, select, button, textarea {
+            font-family: 'Hind Siliguri', sans-serif !important;
+        }
+        @keyframes marquee { 0% { transform: translate3d(100%, 0, 0); } 100% { transform: translate3d(-100%, 0, 0); } } 
+        .animate-marquee { animation: marquee 25s linear infinite; } 
+        .scrollbar-none::-webkit-scrollbar { display: none; }
+    </style>
+</head>
+<body class="bg-gray-50 h-screen flex flex-col text-gray-850">
+
+    <div class="bg-blue-600 text-white shadow-md flex flex-col shrink-0">
+        <div class="p-4 flex justify-between items-center">
+            <div>
+                <h1 class="text-sm font-semibold opacity-90">স্বাগতম, <span id="telegramName" class="font-bold">ইউজার</span></h1>
+                <p class="text-[11px] opacity-70 font-mono" id="telegramIdView">ID: Loading...</p>
+            </div>
+            <div class="bg-white/20 backdrop-blur-md px-4 py-1.5 rounded-full text-xs font-bold flex items-center gap-1.5 border border-white/10">
+                <span>ওয়ালেট:</span> <span id="userBalance" class="text-yellow-300 font-bold">৳০</span>
+            </div>
+        </div>
+        <div class="bg-blue-700 px-4 py-1 text-xs font-medium overflow-hidden whitespace-nowrap border-t border-blue-500/30">
+            <div class="animate-marquee inline-block">📢 নিয়ম মেনে কাজ করুন এবং কাজ শেষ করে অ্যাডমিনকে স্ক্রিনশট বা মেসেজ দিন। মিনিমাম উইথড্র ১০০ টাকা।</div>
+        </div>
+    </div>
+
+    <div class="flex-1 overflow-y-auto p-4 pb-6" id="mainContent">
+        
+        <div id="chatSection" class="flex flex-col h-full">
+            <div class="flex gap-2 overflow-x-auto pb-2 mb-2 scrollbar-none">
+                <button onclick="sendTemplateMessage('আমি নতুন কাজ চাই 😊')" class="shrink-0 bg-blue-50 hover:bg-blue-100 text-blue-600 border border-blue-200 px-3 py-1 rounded-full text-xs font-bold shadow-sm transition">💼 নতুন কাজ চাই</button>
+                <button onclick="sendTemplateMessage('আমার কাজ কমপ্লিট হয়েছে, স্যার! 👍')" class="shrink-0 bg-green-50 hover:bg-green-100 text-green-600 border border-green-200 px-3 py-1 rounded-full text-xs font-bold shadow-sm transition">✅ কাজ শেষ</button>
+                <button onclick="sendTemplateMessage('পেমেন্ট সংক্রান্ত একটি সমস্যা আছে। ⚠️')" class="shrink-0 bg-red-50 hover:bg-red-100 text-red-600 border border-red-200 px-3 py-1 rounded-full text-xs font-bold shadow-sm transition">⚠️ পেমেন্ট সমস্যা</button>
+            </div>
+
+            <div id="messageList" class="flex-1 overflow-y-auto space-y-3 mb-4 p-3 bg-white rounded-xl border border-gray-100 shadow-inner">
+                </div>
+
+            <div class="flex gap-2 bg-white p-1.5 rounded-xl border border-gray-200 shadow-sm shrink-0">
+                <input type="text" id="msgInput" placeholder="এখানে মেসেজ লিখুন..." class="flex-1 px-3 py-2 text-sm rounded-lg focus:outline-none bg-transparent text-black">
+                <button onclick="sendMessage()" class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-lg font-bold text-sm shadow transition">পাঠান</button>
+            </div>
+        </div>
+
+        <div id="withdrawSection" class="hidden max-w-md mx-auto space-y-6">
+            <div class="bg-white p-6 rounded-2xl shadow-md border border-gray-100">
+                <h2 class="text-xl font-bold mb-1 text-gray-800">টাকা উত্তোলন করুন</h2>
+                <p id="lockStatusText" class="text-xs text-gray-500 mb-5">ব্যালেন্স চেক করা হচ্ছে...</p>
+                
+                <div class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">পেমেন্ট গেটওয়ে</label>
+                        <select id="method" class="w-full border border-gray-200 p-2.5 rounded-lg bg-gray-50 text-black font-semibold focus:border-blue-500 focus:outline-none">
+                            <option value="বিকাশ">বিকাশ (Bkash) 📱</option>
+                            <option value="নগদ">নগদ (Nagad) 🍊</option>
+                            <option value="রকেট">রকেট (Rocket) 🚀</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">অ্যাকাউন্ট নাম্বার</label>
+                        <input type="number" id="phone" placeholder="01XXXXXXXXX" class="w-full border border-gray-200 p-2.5 rounded-lg bg-gray-50 text-black focus:border-blue-500 focus:outline-none">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">টাকার পরিমাণ</label>
+                        <input type="number" id="amount" placeholder="সর্বনিম্ন ১০০ টাকা" class="w-full border border-gray-200 p-2.5 rounded-lg bg-gray-50 text-black focus:border-blue-500 focus:outline-none">
+                    </div>
+
+                    <button id="withdrawBtn" onclick="requestWithdraw()" class="w-full bg-gray-400 text-white py-3 rounded-xl font-bold shadow transition cursor-not-allowed" disabled>লকড (পর্যাপ্ত ব্যালেন্স নেই)</button>
+                </div>
+            </div>
+
+            <div class="bg-white p-5 rounded-2xl shadow-md border border-gray-100">
+                <h3 class="text-sm font-bold text-gray-700 uppercase tracking-wider mb-3">উইথড্রর ইতিহাস (Live Status)</h3>
+                <div id="userHistoryList" class="space-y-2 max-h-60 overflow-y-auto">
+                    <p class="text-center text-xs text-gray-400 py-4">কোনো ইতিহাস পাওয়া যায়নি</p>
+                </div>
+            </div>
+        </div>
+
+    </div>
+
+    <div class="bg-white border-t border-gray-100 flex justify-around p-2 shadow-xl shrink-0">
+        <button id="navMsg" onclick="switchTab('message')" class="flex flex-col items-center gap-1 text-blue-600 font-bold w-1/2 py-1">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" /></svg>
+            <span class="text-xs">Message</span>
+        </button>
+        <button id="navWithdraw" onclick="switchTab('withdraw')" class="flex flex-col items-center gap-1 text-gray-400 font-medium w-1/2 py-1">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+            <span class="text-xs">Withdraw</span>
+        </button>
+    </div>
+
+    <script>
+        const firebaseConfig = {
+  apiKey: "AIzaSyD--SmGaP5yHaUuAI2H4sc6P-i2lCYIf38",
+  authDomain: "trust-work-3f947.firebaseapp.com",
+  databaseURL: "https://trust-work-3f947-default-rtdb.firebaseio.com",
+  projectId: "trust-work-3f947",
+  storageBucket: "trust-work-3f947.firebasestorage.app",
+  messagingSenderId: "449338808475",
+  appId: "1:449338808475:web:987955feb3e332c7410e3e",
+  measurementId: "G-86JSBX1H57"
+};
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+
+        const tg = window.Telegram.WebApp;
+        tg.expand(); 
+
+        let currentUserId = "Browser_User_" + Math.floor(Math.random() * 100); 
+        let userName = "Guest User";
+
+        if (tg.initDataUnsafe && tg.initDataUnsafe.user) {
+            currentUserId = "TG_" + tg.initDataUnsafe.user.id; 
+            userName = tg.initDataUnsafe.user.first_name; 
+            if (tg.initDataUnsafe.user.last_name) {
+                userName += " " + tg.initDataUnsafe.user.last_name;
+            }
+        }
+
+        document.getElementById('telegramName').innerText = userName;
+        document.getElementById('telegramIdView').innerText = "ID: " + currentUserId;
+
+        let currentBalance = 0;
+
+        database.ref('users/' + currentUserId).on('value', (snapshot) => {
+            const userData = snapshot.val();
+            currentBalance = userData ? (userData.balance || 0) : 0;
+            document.getElementById('userBalance').innerText = '৳' + currentBalance;
+            updateWithdrawLock();
+        });
+
+        function updateWithdrawLock() {
+            const btn = document.getElementById('withdrawBtn');
+            const txt = document.getElementById('lockStatusText');
+            
+            if(currentBalance >= 100) {
+                btn.disabled = false;
+                btn.className = "w-full bg-green-600 hover:bg-green-700 text-white py-3 rounded-xl font-bold shadow transition cursor-pointer text-sm";
+                btn.innerText = "উইথড্র রিকোয়েস্ট পাঠান";
+                txt.innerHTML = `✅ আপনার অ্যাকাউন্টে পর্যাপ্ত ব্যালেন্স আছে।`;
+                txt.className = "text-xs text-green-600 font-bold mb-5";
+            } else {
+                btn.disabled = true;
+                btn.className = "w-full bg-gray-300 text-gray-500 py-3 rounded-xl font-bold shadow transition cursor-not-allowed text-sm";
+                btn.innerText = "লকড (মিনিমাম ১০০ টাকা লাগবে)";
+                txt.innerHTML = `❌ ১০০ টাকা তুলতে আপনার আরও <span class="font-bold text-red-500">৳${100 - currentBalance}</span> প্রয়োজন।`;
+                txt.className = "text-xs text-gray-500 font-semibold mb-5";
+            }
+        }
+
+        database.ref('chats/' + currentUserId).on('child_added', (snapshot) => {
+            const msg = snapshot.val();
+            const msgList = document.getElementById('messageList');
+            const isMe = msg.sender === currentUserId;
+            
+            const msgHtml = `
+                <div class="flex ${isMe ? 'justify-end' : 'justify-start'}">
+                    <div class="${isMe ? 'bg-blue-600 text-white rounded-br-none' : 'bg-gray-100 text-gray-800 rounded-bl-none'} rounded-2xl px-3.5 py-2 max-w-[75%] shadow-sm">
+                        <p class="text-sm font-semibold leading-relaxed">${msg.text}</p>
+                    </div>
+                </div>`;
+            msgList.innerHTML += msgHtml;
+            msgList.scrollTop = msgList.scrollHeight;
+        });
+
+        function sendMessage() {
+            const input = document.getElementById('msgInput');
+            if(input.value.trim() === "") return;
+            executeSend(input.value);
+            input.value = "";
+        }
+
+        function sendTemplateMessage(text) {
+            executeSend(text);
+        }
+
+        function executeSend(messageText) {
+            database.ref('chats/' + currentUserId).push({
+                sender: currentUserId,
+                text: messageText,
+                timestamp: Date.now()
+            });
+            database.ref('active_chats/' + currentUserId).set({
+                lastMessage: messageText,
+                timestamp: Date.now()
+            });
+        }
+
+        function requestWithdraw() {
+            const method = document.getElementById('method').value;
+            const phone = document.getElementById('phone').value;
+            const amount = parseInt(document.getElementById('amount').value);
+
+            if(!phone || !amount || amount < 100) {
+                alert("অনুগ্রহ করে সঠিক নাম্বার এবং সর্বনিম্ন ১০০ টাকা বা তার বেশি ইনপুট দিন!");
+                return;
+            }
+            if(amount > currentBalance) {
+                alert("আপনার ওয়ালেটে এত টাকা নেই!");
+                return;
+            }
+
+            database.ref('withdraw_requests').push({
+                userId: currentUserId,
+                method: method,
+                phone: phone,
+                amount: amount,
+                status: "Pending",
+                timestamp: Date.now()
+            }).then(() => {
+                alert("সাফল্যের সাথে রিকোয়েস্ট পাঠানো হয়েছে!");
+                document.getElementById('phone').value = "";
+                document.getElementById('amount').value = "";
+            });
+        }
+
+        database.ref('withdraw_requests').orderByChild('userId').equalTo(currentUserId).on('value', (snapshot) => {
+            const historyContainer = document.getElementById('userHistoryList');
+            historyContainer.innerHTML = "";
+            
+            if(!snapshot.exists()) {
+                historyContainer.innerHTML = `<p class="text-center text-xs text-gray-400 py-4">কোনো ইতিহাস পাওয়া যায়নি</p>`;
+                return;
+            }
+
+            snapshot.forEach((childSnapshot) => {
+                const req = childSnapshot.val();
+                let statusColor = "bg-amber-100 text-amber-700";
+                if(req.status === "Approved") statusColor = "bg-green-100 text-green-700";
+                if(req.status === "Rejected") statusColor = "bg-red-100 text-red-700";
+
+                const historyHtml = `
+                    <div class="flex justify-between items-center bg-gray-50 p-2.5 rounded-xl border border-gray-100 text-xs">
+                        <div>
+                            <p class="font-bold text-gray-700">${req.method} (${req.phone})</p>
+                            <p class="text-gray-400 text-[10px]">${new Date(req.timestamp).toLocaleDateString()}</p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <span class="font-bold text-gray-800">৳${req.amount}</span>
+                            <span class="px-2 py-0.5 rounded-full font-bold text-[10px] ${statusColor}">${req.status}</span>
+                        </div>
+                    </div>`;
+                historyContainer.insertAdjacentHTML('afterbegin', historyHtml);
+            });
+        });
+
+        function switchTab(tab) {
+            const chatSec = document.getElementById('chatSection');
+            const withdrawSec = document.getElementById('withdrawSection');
+            const navMsg = document.getElementById('navMsg');
+            const navWithdraw = document.getElementById('navWithdraw');
+
+            if(tab === 'message') {
+                chatSec.classList.remove('hidden');
+                withdrawSec.classList.add('hidden');
+                navMsg.className = "flex flex-col items-center gap-1 text-blue-600 font-bold w-1/2 py-1";
+                navWithdraw.className = "flex flex-col items-center gap-1 text-gray-400 font-medium w-1/2 py-1";
+            } else {
+                chatSec.classList.add('hidden');
+                withdrawSec.classList.remove('hidden');
+                navMsg.className = "flex flex-col items-center gap-1 text-gray-400 font-medium w-1/2 py-1";
+                navWithdraw.className = "flex flex-col items-center gap-1 text-blue-600 font-bold w-1/2 py-1";
+            }
+        }
+    </script>
+</body>
+</html>
